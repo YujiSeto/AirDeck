@@ -169,9 +169,6 @@ public final class AirDeckServer: @unchecked Sendable {
     func sessionClosed(sessionId: String, wasAuthenticated: Bool) {
         queue.async { [self] in
             sessions.removeValue(forKey: sessionId)
-            if wasAuthenticated {
-                input.releaseAllButtons()
-            }
             notifyLocked()
         }
     }
@@ -255,11 +252,14 @@ public final class AirDeckServer: @unchecked Sendable {
     private func stopLocked() {
         listener?.cancel()
         listener = nil
+        let hadSessions = !sessions.isEmpty
         for session in sessions.values {
             session.disconnect()
         }
         sessions.removeAll()
-        input.releaseAllButtons()
+        if hadSessions {
+            input.releaseAllButtons()
+        }
         _isRunning = false
         _port = 0
     }
