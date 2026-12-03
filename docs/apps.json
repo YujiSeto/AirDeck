@@ -1,7 +1,7 @@
 {
   "name": "AirDeck",
   "subtitle": "Minimalist Mac mouse & keyboard controller for iOS.",
-  "description": "Official release source for AirDeck — control your Mac's mouse, trackpad, keyboard, and media effortlessly from iPhone or iPad over local Wi-Fi.",
+  "description": "Official release source for AirDeck \u2014 control your Mac's mouse, trackpad, keyboard, and media effortlessly from iPhone or iPad over local Wi-Fi.",
   "iconURL": "https://yujiseto.github.io/AirDeck/icon.png",
   "website": "https://yujiseto.github.io/AirDeck/",
   "tintColor": "#30D158",
@@ -19,6 +19,16 @@
       "tintColor": "#30D158",
       "category": "utilities",
       "versions": [
+        {
+          "version": "1.1.0",
+          "buildVersion": "2",
+          "date": "2026-12-03T21:34:53Z",
+          "localizedDescription": "AirDeck v1.1.0 \u2014 automatic update via GitHub Releases.",
+          "downloadURL": "https://github.com/YujiSeto/AirDeck/releases/download/v1.1.0/AirDeck-iOS-unsigned.ipa",
+          "size": 1634181,
+          "sha256": "6cb0cebc623f7b1ee05413ddeeeb4ac49415a4ae2dd16c62250f79ca6cd4ee78",
+          "minOSVersion": "16.0"
+        },
         {
           "version": "1.0.0",
           "buildVersion": "1",
