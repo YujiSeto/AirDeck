@@ -2,6 +2,8 @@
 
 Minimalist mouse & keyboard remote control for **macOS** from **iOS** over local Wi-Fi.
 
+🌐 **Website:** https://yujiseto.github.io/AirDeck/ · 📦 **Latest Release:** https://github.com/YujiSeto/AirDeck/releases/latest
+
 AirDeck pairs your iPhone or iPad with your Mac in seconds — using automatic Bonjour discovery, a QR code, or a 6-digit PIN — and remembers trusted devices for instant 1-tap reconnects.
 
 ---
@@ -36,7 +38,7 @@ Choose whichever option you prefer:
 3. Tap **Share → Add to Home Screen** to install AirDeck as a full-screen app on iOS.
 
 #### Option B — Native iOS App (`.ipa` Sideload or Xcode)
-1. Download **`AirDeck-iOS-unsigned.ipa`** from the [GitHub Release](https://github.com/YujiSeto/AirDeck/releases/latest) and install it with **AltStore**, **SideStore**, or **Sideloadly** — or open the `iOS/` project in Xcode (after running `xcodegen generate`) and deploy directly to your iPhone.
+1. Download **`AirDeck-iOS-unsigned.ipa`** from the [GitHub Release](https://github.com/YujiSeto/AirDeck/releases/latest) and install it with **AltStore**, **SideStore**, or **Sideloadly** (or add the AltStore/SideStore source URL `https://yujiseto.github.io/AirDeck/apps.json`) — or open the `iOS/` project in Xcode (after running `xcodegen generate`) and deploy directly to your iPhone.
 2. Open **AirDeck** on your iPhone — your Mac appears automatically under **Nearby Macs** (or tap **Scan Mac QR Code**).
 3. Enter the 6-digit PIN shown on your Mac once. Future connections are 1-tap!
 

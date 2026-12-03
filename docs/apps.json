@@ -1,0 +1,43 @@
+{
+  "name": "AirDeck",
+  "subtitle": "Minimalist Mac mouse & keyboard controller for iOS.",
+  "description": "Official release source for AirDeck — control your Mac's mouse, trackpad, keyboard, and media effortlessly from iPhone or iPad over local Wi-Fi.",
+  "iconURL": "https://yujiseto.github.io/AirDeck/icon.png",
+  "website": "https://yujiseto.github.io/AirDeck/",
+  "tintColor": "#30D158",
+  "featuredApps": [
+    "com.yujiseto.AirDeck.iOS"
+  ],
+  "apps": [
+    {
+      "name": "AirDeck",
+      "bundleIdentifier": "com.yujiseto.AirDeck.iOS",
+      "developerName": "Rodrigo Yuji Seto Soma",
+      "subtitle": "Minimalist Mac mouse & keyboard control over Wi-Fi",
+      "localizedDescription": "Turn your iPhone or iPad into a low-latency minimalist trackpad and keyboard for macOS. Automatically discovers nearby Macs via Bonjour, pairs via QR code or 6-digit PIN, remembers trusted Macs in Keychain, and supports multi-touch gestures, sticky modifiers, and macOS media keys.",
+      "iconURL": "https://yujiseto.github.io/AirDeck/icon.png",
+      "tintColor": "#30D158",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-03T18:53:45Z",
+          "localizedDescription": "Initial v1.0.0 release: Bonjour auto-discovery, QR & 6-digit PIN pairing, multi-touch UIKit trackpad, real-time keyboard with sticky modifiers, media/shortcuts drawer, and Keychain trusted reconnection.",
+          "downloadURL": "https://github.com/YujiSeto/AirDeck/releases/download/v1.0.0/AirDeck-iOS-unsigned.ipa",
+          "size": 1581569,
+          "sha256": "f058881b150a5ac347a73c2fcf7fb6894a781f63227907684e122d614c9f106e",
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "AirDeck discovers Macs on your local Wi-Fi network so you can control their mouse and keyboard.",
+          "NSCameraUsageDescription": "AirDeck uses the camera to scan the pairing QR code displayed on your Mac."
+        }
+      }
+    }
+  ],
+  "news": []
+}

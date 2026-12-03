@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AirDeck — Minimalist Mac Mouse &amp; Keyboard Control from iOS</title>
+  <meta name="description" content="Control your Mac's mouse, trackpad, keyboard, and media effortlessly from iPhone or iPad over local Wi-Fi. Minimalist macOS menu bar server + native iOS app and built-in PWA." />
+  <meta property="og:title" content="AirDeck — Minimalist Mac Mouse &amp; Keyboard Control from iOS" />
+  <meta property="og:description" content="Minimalist mouse &amp; keyboard remote control between iOS and macOS with instant Bonjour, QR, and PIN pairing." />
+  <meta property="og:image" content="https://yujiseto.github.io/AirDeck/icon.png" />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#09090B" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="./icon.png" alt="AirDeck icon" />
+        <span>AirDeck</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#setup">Quick Setup</a>
+        <a href="#gestures">Gestures</a>
+        <a href="#download">Download</a>
+        <a href="https://github.com/YujiSeto/AirDeck" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <a class="nav-cta" data-dl="dmg" href="https://github.com/YujiSeto/AirDeck/releases/download/v1.0.0/AirDeck-macOS.dmg">
+        Download macOS
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="pill">
+          <span class="pill-dot"></span>
+          <span id="version-badge">v1.0.0 · macOS 13+ &amp; iOS 16+ · Open Source</span>
+        </div>
+
+        <h1>Control your Mac from iOS.<br />Minimalist by design.</h1>
+        <p class="hero-sub">
+          Turn your iPhone or iPad into a responsive wireless trackpad and keyboard for macOS.
+          Lives quietly in your menu bar and connects in seconds over local Wi-Fi.
+        </p>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" data-dl="dmg" href="https://github.com/YujiSeto/AirDeck/releases/download/v1.0.0/AirDeck-macOS.dmg">
+            Download for macOS (.dmg)
+          </a>
+          <a class="btn btn-secondary" data-dl="ipa" href="https://github.com/YujiSeto/AirDeck/releases/download/v1.0.0/AirDeck-iOS-unsigned.ipa">
+            Download iOS App (.ipa)
+          </a>
+          <a class="btn btn-ghost" data-dl="release" href="https://github.com/YujiSeto/AirDeck/releases/tag/v1.0.0" target="_blank" rel="noopener">
+            GitHub Release →
+          </a>
+        </div>
+
+        <p class="hero-meta">
+          Universal Apple Silicon &amp; Intel · Built-in zero-sideload iOS Web App included ·
+          <a href="https://github.com/YujiSeto/AirDeck" target="_blank" rel="noopener">MIT Licensed</a>
+        </p>
+
+        <!-- Interactive Live Preview -->
+        <div class="stage-wrap">
+          <div class="stage-grid">
+            <div class="mac-frame">
+              <div class="mac-menubar">
+                <span> &nbsp; Finder &nbsp; File &nbsp; Edit</span>
+                <div class="mac-menubar-right">
+                  <span class="mac-active-badge"><span class="pill-dot"></span> AirDeck</span>
+                  <span>Wi-Fi</span>
+                </div>
+              </div>
+              <div class="mac-desktop" id="demo-desktop">
+                <svg id="demo-cursor" class="mac-cursor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 2 L4 20 L9.2 15.2 L13 22 L15.6 20.6 L11.8 13.9 L18.5 13.9 Z" fill="#FFFFFF" stroke="#09090B" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+                <div id="demo-ripple" class="mac-click-ripple"></div>
+
+                <div class="mac-popover">
+                  <div class="mac-pop-head">
+                    <span class="mac-pop-title"><span class="pill-dot"></span> AirDeck</span>
+                    <span class="mac-pop-sub">Connected</span>
+                  </div>
+                  <div class="mac-qr-box" aria-hidden="true">
+                    <span></span><span></span><span></span><span class="w"></span><span></span><span></span><span></span>
+                    <span></span><span class="w"></span><span></span><span class="w"></span><span></span><span class="w"></span><span></span>
+                    <span></span><span></span><span></span><span class="w"></span><span></span><span></span><span></span>
+                    <span class="w"></span><span class="w"></span><span class="w"></span><span></span><span class="w"></span><span class="w"></span><span class="w"></span>
+                    <span></span><span></span><span></span><span class="w"></span><span></span><span class="w"></span><span></span>
+                    <span></span><span class="w"></span><span></span><span></span><span class="w"></span><span></span><span class="w"></span>
+                    <span></span><span></span><span></span><span class="w"></span><span></span><span></span><span></span>
+                  </div>
+                  <div class="mac-pin">482 910</div>
+                  <div class="mac-url">http://192.168.1.42:5050</div>
+                </div>
+
+                <div class="mac-note-window">
+                  <div class="mac-dots"><span></span><span></span><span></span></div>
+                  <div id="demo-note-text" class="mac-note-text">Drag on the iPhone pad → to move this cursor live.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="phone-frame">
+              <div class="phone-notch"></div>
+              <div class="phone-top">
+                <span class="phone-status"><span class="pill-dot"></span> MacBook Pro</span>
+                <span style="color: var(--subtle); font-family: ui-monospace, monospace;">2ms</span>
+              </div>
+              <div id="demo-pad" class="phone-pad" role="application" aria-label="Interactive AirDeck trackpad preview">
+                <span class="phone-pad-label">Try the Trackpad</span>
+                <span class="phone-pad-hint">Drag or click right here</span>
+              </div>
+              <div class="phone-buttons">
+                <button id="demo-left" class="phone-btn" type="button">Left</button>
+                <button id="demo-type" class="phone-btn mid" type="button">⌨ Type</button>
+                <button id="demo-right" class="phone-btn" type="button">Right</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow">Why AirDeck</div>
+          <h2>Everything you need. Nothing in your way.</h2>
+          <p class="section-lead">
+            Built natively with SwiftUI, Apple's Network.framework, and CoreGraphics — zero third-party bloat, zero cloud relays.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-icon">⚡</div>
+            <h3>Simple, Instant Pairing</h3>
+            <p>Auto-discovers Macs on Wi-Fi via Bonjour, or pair in one scan using the menu bar QR code and 6-digit PIN. Remembers trusted devices for 1-tap reconnect.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">📱</div>
+            <h3>Native iOS App + Built-in PWA</h3>
+            <p>Install the native SwiftUI iOS client (.ipa) or simply scan the Mac QR code with your iPhone Camera and tap <strong>Add to Home Screen</strong> — no sideloading required.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">🎯</div>
+            <h3>Low-Latency Precision</h3>
+            <p><code>TCP_NODELAY</code> WebSocket transport with sub-pixel pointer accumulation, smooth acceleration, and multi-display cursor clamping.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">✋</div>
+            <h3>Fluid Multi-Touch Gestures</h3>
+            <p>1-finger move, tap, double-tap, and tap-and-drag; 2-finger smooth vertical &amp; horizontal scrolling and right-click, plus toggleable Drag Lock.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">⌨️</div>
+            <h3>Keyboard, Modifiers &amp; Media</h3>
+            <p>Real-time Unicode typing with sticky <code>⌘ ⌃ ⌥ ⇧</code> modifiers, arrow/navigation keys, Spotlight, App Switch, Copy/Paste, Volume, and Playback controls.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">🔒</div>
+            <h3>Private &amp; Local-Only</h3>
+            <p>Traffic never leaves your local Wi-Fi. Pairing uses constant-time PIN checks, lockout protection, and SHA-256 hashed tokens you can revoke anytime.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="setup" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow">Quick Setup</div>
+          <h2>Connected in under 30 seconds.</h2>
+          <p class="section-lead">Install the lightweight server on your Mac, then connect your iPhone or iPad using whichever method fits you best.</p>
+        </div>
+
+        <div class="setup-grid">
+          <div class="card">
+            <div class="step-num">1</div>
+            <h3>Install on macOS</h3>
+            <p>Download <strong>AirDeck-macOS.dmg</strong>, drag <strong>AirDeck.app</strong> to Applications, and open it. On first launch of an unsigned app, right-click → <strong>Open</strong>.</p>
+          </div>
+          <div class="card">
+            <div class="step-num">2</div>
+            <h3>Grant Accessibility</h3>
+            <p>Click the AirDeck icon in your Mac menu bar and click <strong>Grant Access</strong> to enable Accessibility so AirDeck can move the cursor and type.</p>
+          </div>
+          <div class="card">
+            <div class="step-num">3</div>
+            <h3>Connect iPhone / iPad</h3>
+            <p>Scan the QR code from the Mac menu bar — or open the native AirDeck iOS app and tap your Mac under <strong>Nearby Macs</strong>.</p>
+          </div>
+        </div>
+
+        <div class="ios-tabs" role="tablist" aria-label="iOS Installation Options">
+          <button class="ios-tab active" data-tab="pwa" role="tab" type="button">Option A: Instant Web App (No Sideloading)</button>
+          <button class="ios-tab" data-tab="ipa" role="tab" type="button">Option B: Native iOS App (.ipa / AltStore)</button>
+        </div>
+
+        <div id="panel-pwa" class="ios-panel active">
+          <h3>Zero-Sideload iOS Installation</h3>
+          <p>
+            The macOS AirDeck server hosts a minimalist full-screen iOS Web App directly on your local Wi-Fi.
+            Scan the QR code in your Mac's menu bar with the built-in iPhone Camera — it pairs automatically in Safari.
+            Then tap <strong>Share → Add to Home Screen</strong> for a clean, permanent full-screen AirDeck icon.
+          </p>
+        </div>
+
+        <div id="panel-ipa" class="ios-panel">
+          <h3>Native SwiftUI iOS App (.ipa)</h3>
+          <p>
+            Download <strong>AirDeck-iOS-unsigned.ipa</strong> and install with AltStore, SideStore, or Sideloadly (or generate the Xcode project via <code>xcodegen generate</code> in <code>iOS/</code>).
+            You can also add our AltStore / SideStore source feed directly:
+          </p>
+          <div class="code-pill">
+            <span>https://yujiseto.github.io/AirDeck/apps.json</span>
+            <button class="copy-btn" type="button" data-copy="https://yujiseto.github.io/AirDeck/apps.json">Copy URL</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gestures" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow">Controls</div>
+          <h2>Natural Mac trackpad gestures.</h2>
+          <p class="section-lead">Familiar multi-touch interactions with customizable pointer speed, scroll speed, natural scrolling, and haptics.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Gesture / Control</th>
+                <th>Action on macOS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>1-finger drag</td><td>Move cursor smoothly with acceleration</td></tr>
+              <tr><td>1-finger tap</td><td>Left click</td></tr>
+              <tr><td>1-finger double tap</td><td>Double click</td></tr>
+              <tr><td>1-finger tap, then drag</td><td>Click &amp; drag windows or selections</td></tr>
+              <tr><td>2-finger tap</td><td>Right click (secondary click)</td></tr>
+              <tr><td>2-finger drag</td><td>Smooth vertical &amp; horizontal pixel scrolling</td></tr>
+              <tr><td>Drag button</td><td>Toggle left-button drag lock across displays</td></tr>
+              <tr><td>Keyboard (⌨)</td><td>Real-time typing + sticky ⌘ ⌃ ⌥ ⇧, Esc, Tab, Arrows, ⌫, ↵</td></tr>
+              <tr><td>Media &amp; Shortcuts (⌘)</td><td>Volume, Mute, Play/Pause, Next/Prev, Spotlight, Switch App, Copy/Paste/Undo</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="section">
+      <div class="container">
+        <div class="download-box">
+          <div>
+            <h2>Download AirDeck</h2>
+            <p>Universal macOS menu bar server + native iOS client. Free &amp; open source under MIT.</p>
+            <div class="asset-links">
+              <a data-dl="zip" href="https://github.com/YujiSeto/AirDeck/releases/download/v1.0.0/AirDeck-macOS.zip">AirDeck-macOS.zip</a>
+              <a data-dl="sums" href="https://github.com/YujiSeto/AirDeck/releases/download/v1.0.0/SHA256SUMS.txt">SHA256SUMS.txt</a>
+              <a href="./apps.json">AltStore / SideStore JSON</a>
+              <a data-dl="release" href="https://github.com/YujiSeto/AirDeck/releases/tag/v1.0.0" target="_blank" rel="noopener">All Release Notes</a>
+            </div>
+          </div>
+
+          <div class="cta-row" style="margin: 0;">
+            <a class="btn btn-primary" data-dl="dmg" href="https://github.com/YujiSeto/AirDeck/releases/download/v1.0.0/AirDeck-macOS.dmg">
+              macOS (.dmg)
+            </a>
+            <a class="btn btn-secondary" data-dl="ipa" href="https://github.com/YujiSeto/AirDeck/releases/download/v1.0.0/AirDeck-iOS-unsigned.ipa">
+              iOS (.ipa)
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>AirDeck · MIT License · Made by Rodrigo Yuji Seto Soma</span>
+      <div class="footer-links">
+        <a href="https://github.com/YujiSeto/AirDeck" target="_blank" rel="noopener">Source</a>
+        <a href="https://github.com/YujiSeto/AirDeck/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/YujiSeto/AirDeck/issues" target="_blank" rel="noopener">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
