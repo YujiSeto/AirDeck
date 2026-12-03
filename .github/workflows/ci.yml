@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run AirDeckProtocol tests
+        run: swift test --package-path Packages/AirDeckProtocol
+
+      - name: Run macOS Server Core tests
+        run: swift test --package-path macOS
+
+      - name: Build macOS app bundle & DMG
+        run: |
+          chmod +x scripts/build_macos.sh
+          ./scripts/build_macos.sh
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build iOS app & unsigned IPA
+        run: |
+          chmod +x scripts/build_ios.sh
+          ./scripts/build_ios.sh
