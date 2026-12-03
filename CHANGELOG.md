@@ -2,6 +2,17 @@
 
 All notable changes to AirDeck will be documented in this file.
 
+## [1.1.0] - 2026-12-03
+
+### Added
+- **GitHub Releases Auto-Updater**:
+  - Shared `SemanticVersion`, `GitHubUpdateChecker`, and `ChecksumParser` in `AirDeckProtocol` with unit tests.
+  - **macOS self-updater** (`MacAppUpdater`): periodic background checks against `YujiSeto/AirDeck` GitHub Releases, live download progress, SHA-256 verification, code-signature check, atomic `.app` replacement with rollback safety, and automatic relaunch (only auto-installs when idle; never interrupts active remote sessions). Includes **Auto-update** toggle and manual **Check for Updates** button in the menu bar popover.
+  - **iOS update awareness** (`UpdateManager`): checks GitHub Releases on launch and from Settings, surfacing an in-app update banner and direct `.ipa` download link.
+  - **Automated AltStore / SideStore feed sync**: `.github/workflows/release.yml` automatically updates `docs/apps.json` with the new version, byte size, and SHA-256 on every tagged release.
+- **Website & Sponsorship**:
+  - Added **Buy Me a Coffee** (`buymeacoffee.com/yujiseto`) and **GitHub Sponsors** (`github.com/sponsors/YujiSeto`) support cards & links on the GitHub Pages site and `.github/FUNDING.yml`.
+
 ## [1.0.0] - 2026-12-03
 
 ### Added

@@ -4,10 +4,13 @@ import SwiftUI
 
 struct MenuBarPopoverView: View {
     @ObservedObject var state: AppState
+    @ObservedObject var updater: MacAppUpdater
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             headerSection
+
+            updateBannerSection
 
             if !state.accessibilityGranted {
                 accessibilityBanner
@@ -291,31 +294,160 @@ struct MenuBarPopoverView: View {
         }
     }
 
-    private var footerSection: some View {
-        HStack {
-            Toggle(
-                "Launch at Login",
-                isOn: Binding(
-                    get: { state.launchAtLogin },
-                    set: { state.setLaunchAtLogin($0) }
-                )
+    @ViewBuilder
+    private var updateBannerSection: some View {
+        switch updater.state {
+        case .idle:
+            EmptyView()
+
+        case .checking:
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Checking GitHub Releases…")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+
+        case .upToDate:
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundColor(.green)
+                    .font(.caption)
+                Text("AirDeck is up to date (v\(MacAppUpdater.currentAppVersion))")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.green.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+
+        case let .available(update):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .foregroundColor(.blue)
+                    Text("AirDeck v\(update.latestVersion.description) Available")
+                        .font(.caption.weight(.semibold))
+                }
+                HStack(spacing: 8) {
+                    Button("Install & Relaunch") {
+                        updater.installAvailableUpdate()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+
+                    Button("Release Notes") {
+                        updater.openReleasePage()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.blue.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.blue.opacity(0.28), lineWidth: 1)
             )
-            .toggleStyle(.checkbox)
-            .controlSize(.small)
-            .font(.caption)
 
-            Spacer()
+        case let .downloading(progress, version):
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Downloading \(version)…")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Text("\(Int(progress * 100))%")
+                        .font(.caption2.monospaced())
+                        .foregroundColor(.secondary)
+                }
+                ProgressView(value: progress)
+                    .controlSize(.small)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
 
-            Text("v\(AirDeckConstants.appVersion)")
-                .font(.caption2.monospaced())
+        case let .installing(version):
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Verifying & installing \(version)…")
+                    .font(.caption.weight(.medium))
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+
+        case let .error(message):
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundColor(.orange)
+                    .font(.caption)
+                Text(message)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private var footerSection: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Toggle(
+                    "Launch at Login",
+                    isOn: Binding(
+                        get: { state.launchAtLogin },
+                        set: { state.setLaunchAtLogin($0) }
+                    )
+                )
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .font(.caption)
+
+                Spacer()
+
+                Toggle(
+                    "Auto-update",
+                    isOn: Binding(
+                        get: { updater.autoUpdateEnabled },
+                        set: { updater.autoUpdateEnabled = $0 }
+                    )
+                )
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .font(.caption)
+            }
+
+            HStack {
+                Button("Check for Updates") {
+                    updater.checkForUpdates(userInitiated: true)
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
                 .foregroundColor(.secondary)
 
-            Button("Quit") {
-                state.quit()
+                Spacer()
+
+                Text("v\(MacAppUpdater.currentAppVersion)")
+                    .font(.caption2.monospaced())
+                    .foregroundColor(.secondary)
+
+                Button("Quit") {
+                    state.quit()
+                }
+                .buttonStyle(.borderless)
+                .font(.caption.weight(.medium))
+                .foregroundColor(.secondary)
             }
-            .buttonStyle(.borderless)
-            .font(.caption.weight(.medium))
-            .foregroundColor(.secondary)
         }
     }
 

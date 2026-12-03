@@ -5,7 +5,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IOS_DIR="${ROOT_DIR}/iOS"
 DIST_DIR="${ROOT_DIR}/dist"
 DERIVED_DIR="${ROOT_DIR}/build/ios-derived"
-VERSION="${AIRDECK_VERSION:-1.0.0}"
+VERSION="${AIRDECK_VERSION:-1.1.0}"
+BUILD_NUMBER="${AIRDECK_BUILD:-2}"
 
 mkdir -p "${DIST_DIR}"
 
@@ -27,6 +28,7 @@ xcodebuild \
   -destination "generic/platform=iOS" \
   -derivedDataPath "${DERIVED_DIR}" \
   MARKETING_VERSION="${VERSION}" \
+  CURRENT_PROJECT_VERSION="${BUILD_NUMBER}" \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \

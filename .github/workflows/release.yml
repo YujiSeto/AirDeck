@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.0.0)"
+        description: "Release tag (e.g. v1.1.0)"
         required: true
-        default: "v1.0.0"
+        default: "v1.1.0"
 
 permissions:
   contents: write
@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve version
         id: version
@@ -28,6 +30,7 @@ jobs:
           VERSION="${TAG#v}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "build=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: Run AirDeckProtocol tests
         run: swift test --package-path Packages/AirDeckProtocol
@@ -38,6 +41,7 @@ jobs:
       - name: Build universal macOS DMG & ZIP
         env:
           AIRDECK_VERSION: ${{ steps.version.outputs.version }}
+          AIRDECK_BUILD: ${{ steps.version.outputs.build }}
         run: |
           chmod +x scripts/build_macos.sh
           ./scripts/build_macos.sh --universal
@@ -48,6 +52,7 @@ jobs:
       - name: Build native iOS unsigned IPA
         env:
           AIRDECK_VERSION: ${{ steps.version.outputs.version }}
+          AIRDECK_BUILD: ${{ steps.version.outputs.build }}
         run: |
           chmod +x scripts/build_ios.sh
           ./scripts/build_ios.sh
@@ -78,4 +83,26 @@ jobs:
               dist/SHA256SUMS.txt \
               --title "AirDeck ${TAG}" \
               --generate-notes
+          fi
+
+      - name: Sync AltStore / SideStore source feed on main
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout main
+          git pull --ff-only origin main
+          python3 scripts/update_altstore_source.py \
+            --version "${VERSION}" \
+            --build "${BUILD}" \
+            --ipa "dist/AirDeck-iOS-unsigned.ipa" \
+            --notes "AirDeck ${TAG} — automatic update via GitHub Releases."
+          if ! git diff --quiet docs/apps.json; then
+            git add docs/apps.json
+            git commit -m "chore: update AltStore source feed for ${TAG} [skip ci]"
+            git push origin main
           fi

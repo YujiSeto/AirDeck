@@ -16,6 +16,7 @@ AirDeck pairs your iPhone or iPad with your Mac in seconds — using automatic B
   1. **Native iOS App (`AirDeck-iOS-unsigned.ipa`)** — SwiftUI + multi-touch UIKit trackpad + Bonjour auto-discovery + Keychain pairing + Haptics.
   2. **Instant iOS Web App (PWA)** — Built right into the macOS server. Scan the Mac's QR code with your iPhone Camera, tap **Share → Add to Home Screen**, and start controlling immediately with zero sideloading.
 - **Smooth low-latency input** — `TCP_NODELAY` WebSocket transport, sub-pixel cursor tracking, multi-display support, natural pixel scrolling, Unicode typing, sticky modifiers (`⌘ ⌃ ⌥ ⇧`), and macOS media/shortcut controls.
+- **Automatic GitHub Releases updates** — The macOS menu bar app checks GitHub Releases automatically, verifies SHA-256 checksums, swaps `AirDeck.app` atomically, and relaunches; the iOS app notifies on new releases and automatically syncs the AltStore / SideStore feed on every release.
 
 ---
 
@@ -91,6 +92,15 @@ swift test --package-path macOS
 # Build native iOS unsigned IPA into ./dist (requires Xcode + XcodeGen)
 ./scripts/build_ios.sh
 ```
+
+---
+
+## Support
+
+If you find AirDeck useful, you can support ongoing development:
+
+- ☕ **Buy Me a Coffee**: https://buymeacoffee.com/yujiseto
+- 💖 **GitHub Sponsors**: https://github.com/sponsors/YujiSeto
 
 ---
 

@@ -19,6 +19,7 @@ final class AppState: ObservableObject {
     @Published var showTrustedDevices: Bool = false
 
     let serverName: String
+    let updater: MacAppUpdater
     private let server: AirDeckServer
     private var pollTimer: Timer?
     private var toastTask: Task<Void, Never>?
@@ -50,6 +51,7 @@ final class AppState: ObservableObject {
         let name = NetworkAddress.hostDisplayName()
         self.serverName = name
         self.server = AirDeckServer(serverName: name)
+        self.updater = MacAppUpdater()
         self.pin = server.currentPIN
         self.localIP = NetworkAddress.primaryLocalIPv4()
         self.trustedDevices = server.trustStore.trustedDevices
@@ -61,7 +63,15 @@ final class AppState: ObservableObject {
             }
         }
 
+        updater.isClientConnectedProvider = { [weak self] in
+            self?.isConnected ?? false
+        }
+        updater.onReadyToRelaunch = { [weak self] in
+            self?.quit()
+        }
+
         server.start(preferredPort: AirDeckConstants.defaultPort)
+        updater.startAutomaticChecks()
         startPolling()
     }
 

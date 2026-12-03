@@ -5,7 +5,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${ROOT_DIR}/dist"
 BUILD_ROOT="${AIRDECK_BUILD_ROOT:-/tmp/airdeck-build}"
 UNIVERSAL=false
-VERSION="${AIRDECK_VERSION:-1.0.0}"
+VERSION="${AIRDECK_VERSION:-1.1.0}"
+BUILD_NUMBER="${AIRDECK_BUILD:-}"
 
 for arg in "$@"; do
   case "$arg" in
@@ -57,6 +58,9 @@ chmod +x "${APP_DIR}/Contents/MacOS/AirDeck"
 
 cp "${ROOT_DIR}/macOS/Resources/Info.plist" "${APP_DIR}/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "${APP_DIR}/Contents/Info.plist"
+if [ -n "${BUILD_NUMBER}" ]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUMBER}" "${APP_DIR}/Contents/Info.plist"
+fi
 
 if [ -f "${ROOT_DIR}/macOS/Resources/AppIcon.icns" ]; then
   cp "${ROOT_DIR}/macOS/Resources/AppIcon.icns" "${APP_DIR}/Contents/Resources/AppIcon.icns"

@@ -1,3 +1,4 @@
+import AirDeckProtocol
 import SwiftUI
 
 struct SettingsSheet: View {
@@ -5,6 +6,8 @@ struct SettingsSheet: View {
 
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var client: AirDeckClient
+    @EnvironmentObject private var updater: UpdateManager
+    @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -36,6 +39,40 @@ struct SettingsSheet: View {
                     Toggle("Natural Scrolling", isOn: $settings.naturalScroll)
                     Toggle("Tap to Click", isOn: $settings.tapToClick)
                     Toggle("Haptic Feedback", isOn: $settings.hapticsEnabled)
+                }
+
+                Section("Updates") {
+                    HStack {
+                        Text("Version")
+                        Spacer()
+                        Text("v\(UpdateManager.currentAppVersion)")
+                            .foregroundColor(.secondary)
+                    }
+
+                    if let update = updater.availableUpdate {
+                        Button("Download v\(update.latestVersion.description) (.ipa)") {
+                            openURL(update.release.iOSIpaAsset?.browserDownloadURL ?? update.release.htmlURL)
+                        }
+                    }
+
+                    Button {
+                        Task { await updater.checkForUpdates(userInitiated: true) }
+                    } label: {
+                        HStack {
+                            Text(updater.isChecking ? "Checking GitHub Releases…" : "Check for Updates")
+                            Spacer()
+                            if updater.isChecking {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(updater.isChecking)
+
+                    if let message = updater.statusMessage {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
                 }
 
                 Section("Connection") {

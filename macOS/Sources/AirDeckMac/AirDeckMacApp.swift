@@ -14,7 +14,7 @@ struct AirDeckMacApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarPopoverView(state: appState)
+            MenuBarPopoverView(state: appState, updater: appState.updater)
         } label: {
             Image(systemName: appState.isConnected ? "dot.radiowaves.left.and.right" : "cursorarrow.rays")
                 .accessibilityLabel("AirDeck")

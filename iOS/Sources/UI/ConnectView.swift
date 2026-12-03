@@ -5,6 +5,8 @@ struct ConnectView: View {
     @EnvironmentObject private var client: AirDeckClient
     @EnvironmentObject private var browser: BonjourBrowser
     @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var updater: UpdateManager
+    @Environment(\.openURL) private var openURL
 
     @State private var showQRScanner = false
     @State private var showManualIP = false
@@ -21,6 +23,10 @@ struct ConnectView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 20) {
+                    if let update = updater.availableUpdate {
+                        updateAvailableBanner(update)
+                    }
+
                     if browser.localNetworkDenied {
                         localNetworkWarning
                     }
@@ -82,6 +88,47 @@ struct ConnectView: View {
         .padding(.horizontal, 20)
         .padding(.top, 20)
         .padding(.bottom, 12)
+    }
+
+    private func updateAvailableBanner(_ update: AvailableUpdate) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .foregroundColor(.blue)
+                Text("AirDeck v\(update.latestVersion.description) Available")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.white)
+                Spacer()
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    openURL(update.release.iOSIpaAsset?.browserDownloadURL ?? update.release.htmlURL)
+                } label: {
+                    Text("Download IPA")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.black)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 9))
+                }
+
+                Button {
+                    openURL(update.release.htmlURL)
+                } label: {
+                    Text("Release Notes")
+                        .font(.caption.weight(.medium))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.blue.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.blue.opacity(0.32), lineWidth: 1))
     }
 
     private var localNetworkWarning: some View {

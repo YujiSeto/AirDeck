@@ -1,6 +1,6 @@
 (() => {
   const REPO = "YujiSeto/AirDeck";
-  const FALLBACK_VERSION = "v1.0.0";
+  const FALLBACK_VERSION = "v1.1.0";
   const BASE_DL = `https://github.com/${REPO}/releases/download/${FALLBACK_VERSION}`;
 
   const elVersionBadge = document.getElementById("version-badge");

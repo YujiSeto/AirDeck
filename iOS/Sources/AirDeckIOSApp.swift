@@ -5,6 +5,7 @@ struct AirDeckIOSApp: App {
     @StateObject private var settings: SettingsStore
     @StateObject private var browser: BonjourBrowser
     @StateObject private var client: AirDeckClient
+    @StateObject private var updater = UpdateManager()
 
     init() {
         let store = SettingsStore()
@@ -19,6 +20,7 @@ struct AirDeckIOSApp: App {
                 .environmentObject(settings)
                 .environmentObject(browser)
                 .environmentObject(client)
+                .environmentObject(updater)
                 .preferredColorScheme(.dark)
         }
     }

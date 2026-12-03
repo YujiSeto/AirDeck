@@ -4,7 +4,9 @@ public enum AirDeckConstants {
     public static let serviceType = "_airdeck._tcp"
     public static let defaultPort: UInt16 = 5050
     public static let protocolVersion = 1
-    public static let appVersion = "1.0.0"
+    public static let appVersion = "1.1.0"
+    public static let githubRepo = "YujiSeto/AirDeck"
+    public static let altStoreSourceURL = "https://yujiseto.github.io/AirDeck/apps.json"
     public static let maxFailedPINAttempts = 5
     public static let lockoutDurationSeconds: TimeInterval = 30
 }

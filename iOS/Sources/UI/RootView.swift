@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var client: AirDeckClient
     @EnvironmentObject private var browser: BonjourBrowser
+    @EnvironmentObject private var updater: UpdateManager
 
     var body: some View {
         ZStack {
@@ -20,6 +21,7 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.2), value: client.isConnected)
         .onAppear {
             browser.start()
+            updater.checkOnLaunchIfNeeded()
         }
     }
 }
