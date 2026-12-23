@@ -9,92 +9,167 @@ public protocol InputDispatching: Sendable {
     func mouseDown(button: MouseButton)
     func mouseUp(button: MouseButton)
     func releaseAllButtons()
-    func scroll(dx: Double, dy: Double)
+    func scroll(dx: Double, dy: Double, phase: ScrollPhase?)
     func typeText(_ string: String)
     func pressKey(code: String, modifiers: [KeyModifier])
 }
 
+public extension InputDispatching {
+    func scroll(dx: Double, dy: Double) {
+        scroll(dx: dx, dy: dy, phase: nil)
+    }
+}
+
 public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.airdeck.input", qos: .userInteractive)
+    private let eventSource: CGEventSource?
+
+    // Cursor state (high-precision virtual cursor synced with hardware cursor)
+    private var virtualCursor: CGPoint?
+    private var lastSyntheticMoveAt: TimeInterval = 0
+
+    // Held mouse buttons & drag correlation
     private var heldButtons: Set<MouseButton> = []
-    private var moveResidualX: Double = 0
-    private var moveResidualY: Double = 0
+    private var activeButtonEventNumbers: [MouseButton: Int64] = [:]
+    private var activeButtonClickStates: [MouseButton: Int] = [:]
+    private var nextEventNumber: Int64 = 1
+
+    // Native macOS multi-click state
+    private var lastClickAt: TimeInterval = 0
+    private var lastClickLocation: CGPoint = .zero
+    private var lastClickButton: MouseButton?
+    private var lastClickCount: Int = 0
+
+    // Sub-pixel scroll & delta residual accumulators
+    private var deltaResidualX: Double = 0
+    private var deltaResidualY: Double = 0
     private var scrollResidualX: Double = 0
     private var scrollResidualY: Double = 0
 
-    public init() {}
+    public init() {
+        let source = CGEventSource(stateID: .hidSystemState)
+        source?.localEventsSuppressionInterval = 0.0
+        self.eventSource = source
+    }
 
     public func moveMouse(dx: Double, dy: Double) {
         guard dx.isFinite, dy.isFinite else { return }
+        guard dx != 0 || dy != 0 else { return }
+
         queue.async { [self] in
-            moveResidualX += dx
-            moveResidualY += dy
-
-            let stepX = moveResidualX.rounded(.towardZero)
-            let stepY = moveResidualY.rounded(.towardZero)
-            guard stepX != 0 || stepY != 0 else { return }
-
-            moveResidualX -= stepX
-            moveResidualY -= stepY
-
-            let current = currentCursorLocation()
-            let proposed = CGPoint(x: current.x + stepX, y: current.y + stepY)
+            let current = resolvedCursorLocationLocked()
+            let proposed = CGPoint(x: current.x + dx, y: current.y + dy)
             let clamped = clampToActiveDisplays(proposed)
+            virtualCursor = clamped
+            lastSyntheticMoveAt = ProcessInfo.processInfo.systemUptime
 
             let eventType: CGEventType
             let mouseButton: CGMouseButton
+            let heldButton: MouseButton?
             if heldButtons.contains(.left) {
                 eventType = .leftMouseDragged
                 mouseButton = .left
+                heldButton = .left
             } else if heldButtons.contains(.right) {
                 eventType = .rightMouseDragged
                 mouseButton = .right
+                heldButton = .right
             } else if heldButtons.contains(.middle) {
                 eventType = .otherMouseDragged
                 mouseButton = .center
+                heldButton = .middle
             } else {
                 eventType = .mouseMoved
                 mouseButton = .left
+                heldButton = nil
             }
 
             guard let event = CGEvent(
-                mouseEventSource: nil,
+                mouseEventSource: eventSource,
                 mouseType: eventType,
                 mouseCursorPosition: clamped,
                 mouseButton: mouseButton
             ) else { return }
 
-            event.setIntegerValueField(.mouseEventDeltaX, value: Int64(stepX))
-            event.setIntegerValueField(.mouseEventDeltaY, value: Int64(stepY))
+            // Transmit accurate pixel deltas (and edge push delta for auto-hidden Dock / Menu Bar reveal)
+            deltaResidualX += dx
+            deltaResidualY += dy
+            let intDx = Int64(deltaResidualX.rounded(.towardZero))
+            let intDy = Int64(deltaResidualY.rounded(.towardZero))
+            deltaResidualX -= Double(intDx)
+            deltaResidualY -= Double(intDy)
+            let edgePushX: Int64 = (proposed.x != clamped.x && intDx == 0) ? (dx > 0 ? 1 : -1) : intDx
+            let edgePushY: Int64 = (proposed.y != clamped.y && intDy == 0) ? (dy > 0 ? 1 : -1) : intDy
+            event.setIntegerValueField(.mouseEventDeltaX, value: edgePushX)
+            event.setIntegerValueField(.mouseEventDeltaY, value: edgePushY)
+
+            if let heldButton {
+                event.setIntegerValueField(.mouseEventButtonNumber, value: buttonNumber(for: heldButton))
+                event.setDoubleValueField(.mouseEventPressure, value: 1.0)
+                if let eventNum = activeButtonEventNumbers[heldButton] {
+                    event.setIntegerValueField(.mouseEventNumber, value: eventNum)
+                }
+            }
+
             event.post(tap: .cghidEventTap)
         }
     }
 
     public func clickMouse(button: MouseButton, count: Int) {
-        let clampedCount = max(1, min(count, 3))
+        let requestedCount = max(1, min(count, 3))
         queue.async { [self] in
-            let loc = currentCursorLocation()
+            if heldButtons.remove(button) != nil {
+                activeButtonEventNumbers.removeValue(forKey: button)
+            }
+            let loc = resolvedCursorLocationLocked()
+            ensureHoverSyncedBeforeClickLocked(at: loc)
+
             let (downType, upType, cgButton) = cgMouseTypes(for: button)
+            let btnNum = buttonNumber(for: button)
+            let now = ProcessInfo.processInfo.systemUptime
+            let doubleClickWindow = max(0.35, min(NSEvent.doubleClickInterval, 0.65))
 
-            for clickState in 1...clampedCount {
-                if let down = CGEvent(
-                    mouseEventSource: nil,
-                    mouseType: downType,
-                    mouseCursorPosition: loc,
-                    mouseButton: cgButton
-                ) {
-                    down.setIntegerValueField(.mouseEventClickState, value: Int64(clickState))
-                    down.post(tap: .cghidEventTap)
+            if requestedCount == 1 {
+                // Track sequential taps natively just like macOS HID driver (single -> double -> triple click)
+                let dist = hypot(loc.x - lastClickLocation.x, loc.y - lastClickLocation.y)
+                let clickState: Int
+                if lastClickButton == button && (now - lastClickAt) <= doubleClickWindow && dist <= 6.0 {
+                    clickState = (lastClickCount % 3) + 1
+                } else {
+                    clickState = 1
                 }
+                lastClickAt = now
+                lastClickLocation = loc
+                lastClickButton = button
+                lastClickCount = clickState
 
-                if let up = CGEvent(
-                    mouseEventSource: nil,
-                    mouseType: upType,
-                    mouseCursorPosition: loc,
-                    mouseButton: cgButton
-                ) {
-                    up.setIntegerValueField(.mouseEventClickState, value: Int64(clickState))
-                    up.post(tap: .cghidEventTap)
+                postSingleClickPulseLocked(
+                    downType: downType,
+                    upType: upType,
+                    cgButton: cgButton,
+                    buttonNumber: btnNum,
+                    clickState: clickState,
+                    at: loc
+                )
+            } else {
+                // Explicit multi-click request (e.g. count == 2): emit full 1...requestedCount sequence
+                lastClickAt = now
+                lastClickLocation = loc
+                lastClickButton = button
+                lastClickCount = requestedCount
+
+                for clickState in 1...requestedCount {
+                    postSingleClickPulseLocked(
+                        downType: downType,
+                        upType: upType,
+                        cgButton: cgButton,
+                        buttonNumber: btnNum,
+                        clickState: clickState,
+                        at: loc
+                    )
+                    if clickState < requestedCount {
+                        usleep(22_000) // 22ms between clicks in explicit multi-click sequence
+                    }
                 }
             }
         }
@@ -104,15 +179,38 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
         queue.async { [self] in
             guard !heldButtons.contains(button) else { return }
             heldButtons.insert(button)
-            let loc = currentCursorLocation()
+            let loc = resolvedCursorLocationLocked()
+            ensureHoverSyncedBeforeClickLocked(at: loc)
+
+            let now = ProcessInfo.processInfo.systemUptime
+            let doubleClickWindow = max(0.35, min(NSEvent.doubleClickInterval, 0.65))
+            let dist = hypot(loc.x - lastClickLocation.x, loc.y - lastClickLocation.y)
+            let clickState: Int
+            if lastClickButton == button && (now - lastClickAt) <= doubleClickWindow && dist <= 6.0 {
+                clickState = (lastClickCount % 3) + 1
+            } else {
+                clickState = 1
+            }
+            lastClickAt = now
+            lastClickLocation = loc
+            lastClickButton = button
+            lastClickCount = clickState
+
+            let eventNum = allocateEventNumberLocked()
+            activeButtonEventNumbers[button] = eventNum
+            activeButtonClickStates[button] = clickState
+
             let (downType, _, cgButton) = cgMouseTypes(for: button)
             if let event = CGEvent(
-                mouseEventSource: nil,
+                mouseEventSource: eventSource,
                 mouseType: downType,
                 mouseCursorPosition: loc,
                 mouseButton: cgButton
             ) {
-                event.setIntegerValueField(.mouseEventClickState, value: 1)
+                event.setIntegerValueField(.mouseEventButtonNumber, value: buttonNumber(for: button))
+                event.setIntegerValueField(.mouseEventClickState, value: Int64(clickState))
+                event.setIntegerValueField(.mouseEventNumber, value: eventNum)
+                event.setDoubleValueField(.mouseEventPressure, value: 1.0)
                 event.post(tap: .cghidEventTap)
             }
         }
@@ -120,16 +218,23 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
 
     public func mouseUp(button: MouseButton) {
         queue.async { [self] in
-            heldButtons.remove(button)
-            let loc = currentCursorLocation()
+            let wasHeld = heldButtons.remove(button) != nil
+            let eventNum = activeButtonEventNumbers.removeValue(forKey: button) ?? allocateEventNumberLocked()
+            let clickState = activeButtonClickStates.removeValue(forKey: button) ?? 1
+            guard wasHeld else { return }
+
+            let loc = resolvedCursorLocationLocked()
             let (_, upType, cgButton) = cgMouseTypes(for: button)
             if let event = CGEvent(
-                mouseEventSource: nil,
+                mouseEventSource: eventSource,
                 mouseType: upType,
                 mouseCursorPosition: loc,
                 mouseButton: cgButton
             ) {
-                event.setIntegerValueField(.mouseEventClickState, value: 1)
+                event.setIntegerValueField(.mouseEventButtonNumber, value: buttonNumber(for: button))
+                event.setIntegerValueField(.mouseEventClickState, value: Int64(clickState))
+                event.setIntegerValueField(.mouseEventNumber, value: eventNum)
+                event.setDoubleValueField(.mouseEventPressure, value: 0.0)
                 event.post(tap: .cghidEventTap)
             }
         }
@@ -139,48 +244,101 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
         queue.async { [self] in
             let buttons = heldButtons
             heldButtons.removeAll()
-            moveResidualX = 0
-            moveResidualY = 0
             scrollResidualX = 0
             scrollResidualY = 0
+            virtualCursor = nil
 
             guard !buttons.isEmpty else { return }
-            let loc = currentCursorLocation()
+            let loc = systemCursorLocation()
             for button in buttons {
+                let eventNum = activeButtonEventNumbers.removeValue(forKey: button) ?? allocateEventNumberLocked()
                 let (_, upType, cgButton) = cgMouseTypes(for: button)
-                CGEvent(
-                    mouseEventSource: nil,
+                if let event = CGEvent(
+                    mouseEventSource: eventSource,
                     mouseType: upType,
                     mouseCursorPosition: loc,
                     mouseButton: cgButton
-                )?.post(tap: .cghidEventTap)
+                ) {
+                    event.setIntegerValueField(.mouseEventButtonNumber, value: buttonNumber(for: button))
+                    event.setIntegerValueField(.mouseEventClickState, value: 1)
+                    event.setIntegerValueField(.mouseEventNumber, value: eventNum)
+                    event.setDoubleValueField(.mouseEventPressure, value: 0.0)
+                    event.post(tap: .cghidEventTap)
+                }
             }
+            activeButtonEventNumbers.removeAll()
         }
     }
 
-    public func scroll(dx: Double, dy: Double) {
+    public func scroll(dx: Double, dy: Double, phase: ScrollPhase?) {
         guard dx.isFinite, dy.isFinite else { return }
         queue.async { [self] in
+            let isBoundaryPhase: Bool
+            switch phase {
+            case .began, .ended, .momentumBegan, .momentumEnded:
+                isBoundaryPhase = true
+            case .changed, .momentumChanged, nil:
+                isBoundaryPhase = false
+            }
+
+            if phase == .began || phase == .ended || phase == .momentumEnded {
+                scrollResidualX = 0
+                scrollResidualY = 0
+            }
+
             scrollResidualX += dx
             scrollResidualY += dy
 
             let stepX = Int32(clamping: Int(scrollResidualX.rounded(.towardZero)))
             let stepY = Int32(clamping: Int(scrollResidualY.rounded(.towardZero)))
-            guard stepX != 0 || stepY != 0 else { return }
+
+            if !isBoundaryPhase && stepX == 0 && stepY == 0 {
+                return
+            }
 
             scrollResidualX -= Double(stepX)
             scrollResidualY -= Double(stepY)
 
-            if let event = CGEvent(
-                scrollWheelEvent2Source: nil,
+            guard let event = CGEvent(
+                scrollWheelEvent2Source: eventSource,
                 units: .pixel,
                 wheelCount: 2,
                 wheel1: stepY,
                 wheel2: stepX,
                 wheel3: 0
-            ) {
-                event.post(tap: .cghidEventTap)
+            ) else { return }
+
+            event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(stepY))
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(stepX))
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: Double(stepY))
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: Double(stepX))
+
+            // Map native macOS Magic Trackpad scroll & momentum phases
+            if let phase {
+                switch phase {
+                case .began:
+                    event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 1) // kCGScrollPhaseBegan
+                    event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+                case .changed:
+                    event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 2) // kCGScrollPhaseChanged
+                    event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+                case .ended:
+                    event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 4) // kCGScrollPhaseEnded
+                    event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+                case .momentumBegan:
+                    event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
+                    event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 1) // kCGMomentumScrollPhaseBegin
+                case .momentumChanged:
+                    event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
+                    event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 2) // kCGMomentumScrollPhaseContinue
+                case .momentumEnded:
+                    event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 0)
+                    event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 3) // kCGMomentumScrollPhaseEnd
+                }
             }
+
+            event.post(tap: .cghidEventTap)
         }
     }
 
@@ -197,14 +355,15 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
                     let end = min(offset + maxChunk, unicodeBuffer.count)
                     var slice = Array(unicodeBuffer[offset..<end])
                     let count = slice.count
-                    if let keyDown = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
-                       let keyUp = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false) {
+                    if let keyDown = CGEvent(keyboardEventSource: eventSource, virtualKey: 0, keyDown: true),
+                       let keyUp = CGEvent(keyboardEventSource: eventSource, virtualKey: 0, keyDown: false) {
                         slice.withUnsafeMutableBufferPointer { ptr in
                             guard let base = ptr.baseAddress else { return }
                             keyDown.keyboardSetUnicodeString(stringLength: count, unicodeString: base)
                             keyUp.keyboardSetUnicodeString(stringLength: count, unicodeString: base)
                         }
                         keyDown.post(tap: .cghidEventTap)
+                        usleep(4_000)
                         keyUp.post(tap: .cghidEventTap)
                     }
                     offset = end
@@ -234,7 +393,6 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
     public func pressKey(code: String, modifiers: [KeyModifier]) {
         queue.async { [self] in
             guard let mapped = KeyCodeMap.map(code) else {
-                // Fallback: if single printable character without modifiers, type via Unicode
                 if code.count == 1 && modifiers.isEmpty {
                     typeText(code)
                 }
@@ -253,12 +411,74 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
 
     // MARK: - Helpers
 
+    private func allocateEventNumberLocked() -> Int64 {
+        let num = nextEventNumber
+        nextEventNumber += 1
+        return num
+    }
+
+    private func ensureHoverSyncedBeforeClickLocked(at loc: CGPoint) {
+        let sysLoc = systemCursorLocation()
+        if hypot(sysLoc.x - loc.x, sysLoc.y - loc.y) > 1.0 {
+            if let move = CGEvent(
+                mouseEventSource: eventSource,
+                mouseType: .mouseMoved,
+                mouseCursorPosition: loc,
+                mouseButton: .left
+            ) {
+                move.post(tap: .cghidEventTap)
+                usleep(4_000)
+            }
+        }
+    }
+
+    private func postSingleClickPulseLocked(
+        downType: CGEventType,
+        upType: CGEventType,
+        cgButton: CGMouseButton,
+        buttonNumber: Int64,
+        clickState: Int,
+        at loc: CGPoint
+    ) {
+        let eventNum = allocateEventNumberLocked()
+
+        if let down = CGEvent(
+            mouseEventSource: eventSource,
+            mouseType: downType,
+            mouseCursorPosition: loc,
+            mouseButton: cgButton
+        ) {
+            down.setIntegerValueField(.mouseEventButtonNumber, value: buttonNumber)
+            down.setIntegerValueField(.mouseEventClickState, value: Int64(clickState))
+            down.setIntegerValueField(.mouseEventNumber, value: eventNum)
+            down.setDoubleValueField(.mouseEventPressure, value: 1.0)
+            down.post(tap: .cghidEventTap)
+        }
+
+        // Realistic 16ms dwell time so Dock, Menu Bar, Desktop icons, and AppKit/Electron UI reliably register clicks
+        usleep(16_000)
+
+        if let up = CGEvent(
+            mouseEventSource: eventSource,
+            mouseType: upType,
+            mouseCursorPosition: loc,
+            mouseButton: cgButton
+        ) {
+            up.setIntegerValueField(.mouseEventButtonNumber, value: buttonNumber)
+            up.setIntegerValueField(.mouseEventClickState, value: Int64(clickState))
+            up.setIntegerValueField(.mouseEventNumber, value: eventNum)
+            up.setDoubleValueField(.mouseEventPressure, value: 0.0)
+            up.post(tap: .cghidEventTap)
+        }
+    }
+
     private func postVirtualKey(_ keyCode: CGKeyCode, flags: CGEventFlags) {
-        if let down = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true) {
+        if let down = CGEvent(keyboardEventSource: eventSource, virtualKey: keyCode, keyDown: true) {
             down.flags = flags
             down.post(tap: .cghidEventTap)
         }
-        if let up = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false) {
+        usleep(8_000)
+        if let up = CGEvent(keyboardEventSource: eventSource, virtualKey: keyCode, keyDown: false) {
             up.flags = flags
             up.post(tap: .cghidEventTap)
         }
@@ -283,6 +503,7 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
             event?.cgEvent?.post(tap: .cghidEventTap)
         }
         send(keyDown: true)
+        usleep(10_000)
         send(keyDown: false)
     }
 
@@ -294,8 +515,31 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
         }
     }
 
-    private func currentCursorLocation() -> CGPoint {
+    private func buttonNumber(for button: MouseButton) -> Int64 {
+        switch button {
+        case .left: return 0
+        case .right: return 1
+        case .middle: return 2
+        }
+    }
+
+    private func systemCursorLocation() -> CGPoint {
         CGEvent(source: nil)?.location ?? .zero
+    }
+
+    private func resolvedCursorLocationLocked() -> CGPoint {
+        let sys = systemCursorLocation()
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let virtual = virtualCursor else {
+            virtualCursor = sys
+            return sys
+        }
+        // If user moved the physical MacBook trackpad or paused AirDeck briefly, re-sync from WindowServer
+        if (now - lastSyntheticMoveAt) > 0.25 || hypot(sys.x - virtual.x, sys.y - virtual.y) > 8.0 {
+            virtualCursor = sys
+            return sys
+        }
+        return virtual
     }
 
     private func clampToActiveDisplays(_ point: CGPoint) -> CGPoint {
@@ -314,12 +558,13 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
             return point
         }
 
-        // Clamp to the nearest point across all displays
         var bestPoint = point
         var bestDistSq = Double.greatestFiniteMagnitude
         for rect in bounds {
-            let cx = min(max(point.x, rect.minX), max(rect.minX, rect.maxX - 1))
-            let cy = min(max(point.y, rect.minY), max(rect.minY, rect.maxY - 1))
+            let maxX = max(rect.minX, rect.maxX - 0.5)
+            let maxY = max(rect.minY, rect.maxY - 0.5)
+            let cx = min(max(point.x, rect.minX), maxX)
+            let cy = min(max(point.y, rect.minY), maxY)
             let dx = point.x - cx
             let dy = point.y - cy
             let distSq = dx * dx + dy * dy

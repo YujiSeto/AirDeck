@@ -99,7 +99,7 @@ struct MenuBarPopoverView: View {
                 Text("Accessibility Required")
                     .font(.caption.weight(.semibold))
             }
-            Text("Grant Accessibility access so AirDeck can control your cursor and keyboard.")
+            Text("Grant Accessibility access so AirDeck can control your cursor and keyboard. After updating, remove and re-add AirDeck if needed.")
                 .font(.caption2)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

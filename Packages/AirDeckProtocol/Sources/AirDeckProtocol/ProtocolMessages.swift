@@ -4,7 +4,7 @@ public enum AirDeckConstants {
     public static let serviceType = "_airdeck._tcp"
     public static let defaultPort: UInt16 = 5050
     public static let protocolVersion = 1
-    public static let appVersion = "1.1.0"
+    public static let appVersion = "1.2.0"
     public static let githubRepo = "YujiSeto/AirDeck"
     public static let altStoreSourceURL = "https://yujiseto.github.io/AirDeck/apps.json"
     public static let maxFailedPINAttempts = 5
@@ -15,6 +15,15 @@ public enum MouseButton: String, Codable, Sendable, Equatable, CaseIterable {
     case left
     case right
     case middle
+}
+
+public enum ScrollPhase: String, Codable, Sendable, Equatable, CaseIterable {
+    case began
+    case changed
+    case ended
+    case momentumBegan
+    case momentumChanged
+    case momentumEnded
 }
 
 public enum KeyModifier: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
@@ -64,7 +73,7 @@ public enum ClientMessage: Equatable, Sendable {
     case mouseClick(button: MouseButton, count: Int)
     case mouseDown(button: MouseButton)
     case mouseUp(button: MouseButton)
-    case scroll(dx: Double, dy: Double)
+    case scroll(dx: Double, dy: Double, phase: ScrollPhase? = nil)
     case text(string: String)
     case key(code: String, modifiers: [KeyModifier])
     case ping(ts: Double)
@@ -79,6 +88,7 @@ extension ClientMessage: Codable {
         case pin
         case dx
         case dy
+        case p
         case b
         case c
         case s
@@ -125,7 +135,8 @@ extension ClientMessage: Codable {
         case "sc":
             let dx = try container.decodeIfPresent(Double.self, forKey: .dx) ?? 0
             let dy = try container.decodeIfPresent(Double.self, forKey: .dy) ?? 0
-            self = .scroll(dx: dx, dy: dy)
+            let phase = try container.decodeIfPresent(ScrollPhase.self, forKey: .p)
+            self = .scroll(dx: dx, dy: dy, phase: phase)
 
         case "tx":
             let s = try container.decode(String.self, forKey: .s)
@@ -185,10 +196,11 @@ extension ClientMessage: Codable {
             try container.encode("mu", forKey: .t)
             try container.encode(button, forKey: .b)
 
-        case let .scroll(dx, dy):
+        case let .scroll(dx, dy, phase):
             try container.encode("sc", forKey: .t)
             try container.encode(dx, forKey: .dx)
             try container.encode(dy, forKey: .dy)
+            try container.encodeIfPresent(phase, forKey: .p)
 
         case let .text(string):
             try container.encode("tx", forKey: .t)

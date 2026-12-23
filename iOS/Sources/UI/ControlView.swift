@@ -142,12 +142,13 @@ struct ControlView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 22))
                 .allowsHitTesting(false)
 
-            VStack(spacing: 6) {
-                Text("1 FINGER MOVE & TAP")
-                Text("2 FINGERS SCROLL & RIGHT CLICK")
+            VStack(spacing: 5) {
+                Text("1 FINGER MOVE, TAP & DOUBLE-TAP")
+                Text("2 FINGERS SCROLL, PINCH & RIGHT CLICK")
+                Text("3 FINGERS MISSION CONTROL & SPACES")
             }
-            .font(.system(size: 11, weight: .medium))
-            .tracking(0.8)
+            .font(.system(size: 10.5, weight: .medium))
+            .tracking(0.7)
             .foregroundColor(Color.white.opacity(0.16))
             .allowsHitTesting(false)
 
@@ -159,10 +160,11 @@ struct ControlView: View {
                 hapticsEnabled: settings.hapticsEnabled,
                 dragLocked: dragLocked,
                 onMove: { dx, dy in client.sendMouseMove(dx: dx, dy: dy) },
-                onScroll: { dx, dy in client.sendScroll(dx: dx, dy: dy) },
+                onScroll: { dx, dy, phase in client.sendScroll(dx: dx, dy: dy, phase: phase) },
                 onClick: { btn, count in client.sendMouseClick(button: btn, count: count) },
                 onMouseDown: { btn in client.sendMouseDown(button: btn) },
                 onMouseUp: { btn in client.sendMouseUp(button: btn) },
+                onKey: { code, mods in client.sendKey(code: code, modifiers: mods) },
                 onTapDragChanged: { tapDragging = $0 }
             )
             .clipShape(RoundedRectangle(cornerRadius: 22))
@@ -176,16 +178,27 @@ struct ControlView: View {
 
     private var mouseButtonsBar: some View {
         HStack(spacing: 8) {
-            mouseActionButton("Left") {
-                if dragLocked {
-                    dragLocked = false
+            HoldableMouseButton(
+                title: "Left",
+                surfaceColor: surfaceColor,
+                hapticsEnabled: settings.hapticsEnabled,
+                onDown: {
+                    if dragLocked {
+                        dragLocked = false
+                        client.sendMouseUp(button: .left)
+                    }
+                    client.sendMouseDown(button: .left)
+                },
+                onUp: {
                     client.sendMouseUp(button: .left)
                 }
-                client.sendMouseClick(button: .left)
-            }
+            )
 
             Button {
                 dragLocked.toggle()
+                if settings.hapticsEnabled {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
                 if dragLocked {
                     client.sendMouseDown(button: .left)
                 } else {
@@ -207,29 +220,104 @@ struct ControlView: View {
                     )
             }
 
-            mouseActionButton("Right") {
-                client.sendMouseClick(button: .right)
-            }
+            HoldableMouseButton(
+                title: "Right",
+                surfaceColor: surfaceColor,
+                hapticsEnabled: settings.hapticsEnabled,
+                onDown: { client.sendMouseDown(button: .right) },
+                onUp: { client.sendMouseUp(button: .right) }
+            )
         }
     }
+}
 
-    private func mouseActionButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button {
-            if settings.hapticsEnabled {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            }
-            action()
-        } label: {
+private struct HoldableMouseButton: View {
+    let title: String
+    let surfaceColor: Color
+    let hapticsEnabled: Bool
+    let onDown: () -> Void
+    let onUp: () -> Void
+
+    @State private var isPressed = false
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 14)
+                .fill(isPressed ? Color.white.opacity(0.16) : surfaceColor)
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(isPressed ? Color.white.opacity(0.28) : Color.white.opacity(0.08), lineWidth: 1)
             Text(title)
                 .font(.subheadline.weight(.medium))
                 .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .background(surfaceColor, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
-                )
+                .allowsHitTesting(false)
+            HoldableTouchSurface(
+                onPressChanged: { pressed in
+                    guard pressed != isPressed else { return }
+                    isPressed = pressed
+                    if pressed {
+                        if hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        onDown()
+                    } else {
+                        onUp()
+                    }
+                }
+            )
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 50)
+    }
+}
+
+private struct HoldableTouchSurface: UIViewRepresentable {
+    let onPressChanged: (Bool) -> Void
+
+    func makeUIView(context: Context) -> HoldableTouchUIView {
+        let v = HoldableTouchUIView()
+        v.onPressChanged = onPressChanged
+        return v
+    }
+
+    func updateUIView(_ uiView: HoldableTouchUIView, context: Context) {
+        uiView.onPressChanged = onPressChanged
+    }
+}
+
+private final class HoldableTouchUIView: UIView {
+    var onPressChanged: ((Bool) -> Void)?
+    private var activeTouches: Set<UITouch> = []
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isMultipleTouchEnabled = true
+        isExclusiveTouch = false
+        backgroundColor = .clear
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let wasEmpty = activeTouches.isEmpty
+        activeTouches.formUnion(touches)
+        if wasEmpty && !activeTouches.isEmpty {
+            onPressChanged?(true)
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        activeTouches.subtract(touches)
+        if activeTouches.isEmpty {
+            onPressChanged?(false)
+        }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        activeTouches.subtract(touches)
+        if activeTouches.isEmpty {
+            onPressChanged?(false)
         }
     }
 }

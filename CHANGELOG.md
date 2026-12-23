@@ -2,6 +2,20 @@
 
 All notable changes to AirDeck will be documented in this file.
 
+## [1.2.0] - 2026-12-23
+
+### Fixed & Improved
+- **Reliable Clicks Everywhere on macOS (Dock, Menu Bar, Desktop Icons, & Inside Apps)**:
+  - Upgraded `CGEventInputInjector` to use a persistent `.hidSystemState` `CGEventSource` with zero suppression interval, monotonically incrementing `mouseEventNumber`, explicit button numbers & pressure, realistic 16ms click dwell timing, and hover pre-sync before clicks so Dock icons, Menu Bar items, Finder/Desktop icons, and app controls register every single click.
+  - Replaced stale per-frame cursor reads with high-precision virtual cursor tracking (re-synced automatically with hardware mouse/trackpad movement) and edge-push delta forwarding so auto-hidden Dock & Menu Bar reveal smoothly.
+  - Fixed a bug where double-tapping to open icons/folders/items was intercepted by tap-and-drag; double-click and triple-click are now tracked natively on the macOS server (`clickState` 1 → 2 → 3) while tap-and-drag only engages once the finger actually moves.
+- **MacBook-Grade Trackpad & Multi-Touch Precision (Native iOS App & Built-in PWA)**:
+  - Replaced naive per-frame scaling with a frame-rate-independent MacBook velocity S-curve (`TrackpadMath`), providing steady precision at low speed and fast multi-monitor flicks at high speed on both 60Hz and 120Hz displays.
+  - Rewrote multi-touch handling with per-finger identity tracking and a full gesture state machine, eliminating cursor drift during taps and centroid jumps when landing/lifting 2 or 3 fingers asynchronously.
+  - Added native macOS continuous scroll phases (`began` / `changed` / `ended`) with smooth MacBook inertial momentum (`momentumBegan` / `momentumChanged` / `momentumEnded`) and cross-axis scroll stabilization.
+  - Added MacBook multi-touch gestures: 2-finger pinch-to-zoom (`⌘+`/`⌘−`), 3-finger swipe up/down (Mission Control / App Exposé), 3-finger swipe left/right (Switch Spaces), and 3-finger tap (Middle Click).
+  - Upgraded bottom Left & Right buttons to support true press-and-hold simultaneous with trackpad dragging.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added

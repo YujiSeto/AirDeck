@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="${ROOT_DIR}/dist"
 BUILD_ROOT="${AIRDECK_BUILD_ROOT:-/tmp/airdeck-build}"
 UNIVERSAL=false
-VERSION="${AIRDECK_VERSION:-1.1.0}"
+VERSION="${AIRDECK_VERSION:-1.2.0}"
 BUILD_NUMBER="${AIRDECK_BUILD:-}"
 
 for arg in "$@"; do

@@ -240,7 +240,7 @@ public enum WebClientAssets {
           cursor: pointer;
           transition: background 0.1s, transform 0.08s;
         }
-        .mouse-btn:active { background: var(--surface-3); transform: scale(0.98); }
+        .mouse-btn:active, .mouse-btn.pressed { background: var(--surface-3); border-color: rgba(255,255,255,0.24); transform: scale(0.98); }
         .mouse-btn.drag-btn { padding: 0 18px; color: var(--muted); }
         .mouse-btn.drag-btn.active {
           background: rgba(48, 209, 88, 0.16);
@@ -468,7 +468,7 @@ public enum WebClientAssets {
 
         <div id="control-view">
           <div id="trackpad">
-            <div class="pad-hint">1 Finger Move &amp; Tap<br/>2 Fingers Scroll &amp; Right Click</div>
+            <div class="pad-hint">1 Finger Move, Tap &amp; Double-Tap<br/>2 Fingers Scroll, Pinch &amp; Right Click<br/>3 Fingers Mission Control &amp; Spaces</div>
           </div>
 
           <div id="kb-dock">
@@ -766,161 +766,357 @@ public enum WebClientAssets {
         }
 
         btnDrag.addEventListener("click", () => setDragLocked(!dragLocked));
-        document.getElementById("btn-left").addEventListener("click", () => {
-          if (dragLocked) setDragLocked(false);
-          sendMsg({ t: "mc", b: "left" });
-        });
-        document.getElementById("btn-right").addEventListener("click", () => {
-          sendMsg({ t: "mc", b: "right" });
-        });
 
-        // Trackpad Multi-Touch Engine
-        let gesture = {
-          maxFingers: 0,
-          startTime: 0,
-          moved: false,
-          totalDist: 0,
-          lastX: 0,
-          lastY: 0,
-          lastTapTime: 0,
-          lastTapX: 0,
-          lastTapY: 0,
-          tapDragging: false
-        };
+        // Holdable Left & Right mouse buttons (supports thumb-hold + index-finger drag on trackpad!)
+        function wireHoldableMouseButton(el, buttonName) {
+          let held = false;
+          const down = (e) => {
+            e.preventDefault();
+            if (held) return;
+            held = true;
+            el.classList.add("pressed");
+            if (buttonName === "left" && dragLocked) setDragLocked(false);
+            sendMsg({ t: "md", b: buttonName });
+          };
+          const up = (e) => {
+            if (e) e.preventDefault();
+            if (!held) return;
+            held = false;
+            el.classList.remove("pressed");
+            sendMsg({ t: "mu", b: buttonName });
+          };
+          el.addEventListener("touchstart", down, { passive: false });
+          el.addEventListener("touchend", up, { passive: false });
+          el.addEventListener("touchcancel", up, { passive: false });
+          el.addEventListener("mousedown", down);
+          window.addEventListener("mouseup", () => { if (held) up(); });
+        }
 
-        let pendingMoveX = 0, pendingMoveY = 0;
-        let pendingScrollX = 0, pendingScrollY = 0;
-        let rafScheduled = false;
+        wireHoldableMouseButton(document.getElementById("btn-left"), "left");
+        wireHoldableMouseButton(document.getElementById("btn-right"), "right");
 
-        function flushMotion() {
-          rafScheduled = false;
-          if (!authenticated) {
-            pendingMoveX = pendingMoveY = pendingScrollX = pendingScrollY = 0;
+        // MacBook-Grade Multi-Touch Trackpad Engine
+        // Per-touch identity tracking using e.targetTouches (allows simultaneous thumb hold on Left button!)
+        const touchMap = new Map(); // identifier -> { x, y }
+        let state = "idle"; // idle | oneFingerPending | pointing | tapDragPending | tapDragging | twoFingerPending | scrolling | pinching | threeFingerPending | gestureConsumed
+        let gestureStartTime = 0;
+        let lastEventTime = 0;
+        let accumX = 0, accumY = 0, travelDist = 0;
+        let oneFingerStartX = 0, oneFingerStartY = 0;
+        let lastSingleTapTime = 0, lastSingleTapX = 0, lastSingleTapY = 0;
+        let initialPinchSpan = 0, lastPinchTriggerSpan = 0;
+
+        // Smooth scroll inertia
+        let scrollVelX = 0, scrollVelY = 0;
+        let momentumRaf = null, lastMomentumTime = 0, momentumStarted = false;
+
+        function cancelMomentum() {
+          if (momentumRaf !== null) {
+            cancelAnimationFrame(momentumRaf);
+            momentumRaf = null;
+            if (momentumStarted) sendMsg({ t: "sc", dx: 0, dy: 0, p: "momentumEnded" });
+          }
+          momentumStarted = false;
+          scrollVelX = 0;
+          scrollVelY = 0;
+        }
+
+        function startMomentumIfNeeded() {
+          const speed = Math.hypot(scrollVelX, scrollVelY);
+          if (speed <= 140) {
+            scrollVelX = 0;
+            scrollVelY = 0;
             return;
           }
-          if (Math.abs(pendingMoveX) > 0.01 || Math.abs(pendingMoveY) > 0.01) {
-            sendMsg({ t: "mm", dx: +pendingMoveX.toFixed(2), dy: +pendingMoveY.toFixed(2) });
-            pendingMoveX = 0;
-            pendingMoveY = 0;
+          const maxVel = 3600;
+          if (speed > maxVel) {
+            const ratio = maxVel / speed;
+            scrollVelX *= ratio;
+            scrollVelY *= ratio;
           }
-          if (Math.abs(pendingScrollX) > 0.01 || Math.abs(pendingScrollY) > 0.01) {
-            sendMsg({ t: "sc", dx: +pendingScrollX.toFixed(2), dy: +pendingScrollY.toFixed(2) });
-            pendingScrollX = 0;
-            pendingScrollY = 0;
+          momentumStarted = false;
+          lastMomentumTime = performance.now();
+          const tick = (now) => {
+            const dt = Math.max(0.004, Math.min((now - lastMomentumTime) / 1000, 0.033));
+            lastMomentumTime = now;
+            const friction = Math.pow(0.925, dt * 60);
+            scrollVelX *= friction;
+            scrollVelY *= friction;
+            if (Math.hypot(scrollVelX, scrollVelY) < 18) {
+              if (momentumStarted) sendMsg({ t: "sc", dx: 0, dy: 0, p: "momentumEnded" });
+              momentumRaf = null;
+              momentumStarted = false;
+              scrollVelX = 0;
+              scrollVelY = 0;
+              return;
+            }
+            const phase = momentumStarted ? "momentumChanged" : "momentumBegan";
+            momentumStarted = true;
+            sendMsg({ t: "sc", dx: +(scrollVelX * dt).toFixed(2), dy: +(scrollVelY * dt).toFixed(2), p: phase });
+            momentumRaf = requestAnimationFrame(tick);
+          };
+          momentumRaf = requestAnimationFrame(tick);
+        }
+
+        function pointerDelta(dx, dy, dtSec) {
+          const dist = Math.hypot(dx, dy);
+          if (dist <= 0) return { dx: 0, dy: 0 };
+          const dt = Math.max(0.004, Math.min(dtSec, 0.05));
+          const velocity = dist / dt;
+          const excess = Math.max(0, velocity - 35);
+          const capped = Math.min(excess, 1200);
+          const curve = Math.min(3.6, 0.56 + 0.0032 * excess + 0.0000006 * capped * capped);
+          const factor = curve * Math.max(0.2, settings.speed);
+          return { dx: dx * factor, dy: dy * factor };
+        }
+
+        function scrollDelta(dx, dy) {
+          let sx = dx, sy = dy;
+          const ax = Math.abs(sx), ay = Math.abs(sy);
+          if (ay > ax * 2.4 && ax < 3.0) sx = 0;
+          else if (ax > ay * 2.4 && ay < 3.0) sy = 0;
+          const dir = settings.naturalScroll ? 1 : -1;
+          const scale = Math.max(0.2, settings.scrollSpeed) * 2.1 * dir;
+          return { dx: sx * scale, dy: sy * scale };
+        }
+
+        function twoFingerSpan() {
+          const pts = Array.from(touchMap.values());
+          if (pts.length < 2) return 0;
+          return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+
+        function handlePinch(currentSpan) {
+          const delta = currentSpan - lastPinchTriggerSpan;
+          const step = 28;
+          if (delta > step) {
+            lastPinchTriggerSpan = currentSpan;
+            sendMsg({ t: "k", code: "=", m: ["cmd"] });
+          } else if (delta < -step) {
+            lastPinchTriggerSpan = currentSpan;
+            sendMsg({ t: "k", code: "-", m: ["cmd"] });
           }
         }
 
-        function scheduleFlush() {
-          if (!rafScheduled) {
-            rafScheduled = true;
-            requestAnimationFrame(flushMotion);
+        function emitPointer(dx, dy, dtSec) {
+          const d = pointerDelta(dx, dy, dtSec);
+          if (Math.abs(d.dx) > 0.01 || Math.abs(d.dy) > 0.01) {
+            sendMsg({ t: "mm", dx: +d.dx.toFixed(2), dy: +d.dy.toFixed(2) });
           }
         }
 
-        function centroid(touches) {
-          let x = 0, y = 0;
-          for (let i = 0; i < touches.length; i++) {
-            x += touches[i].clientX;
-            y += touches[i].clientY;
+        function emitScroll(dx, dy, dtSec) {
+          const d = scrollDelta(dx, dy);
+          if (Math.abs(d.dx) > 0.01 || Math.abs(d.dy) > 0.01) {
+            scrollVelX = scrollVelX * 0.45 + (d.dx / dtSec) * 0.55;
+            scrollVelY = scrollVelY * 0.45 + (d.dy / dtSec) * 0.55;
+            sendMsg({ t: "sc", dx: +d.dx.toFixed(2), dy: +d.dy.toFixed(2), p: "changed" });
           }
-          return { x: x / touches.length, y: y / touches.length };
+        }
+
+        function endTapDrag() {
+          sendMsg({ t: "mu", b: "left" });
+          if (!dragLocked) trackpadEl.classList.remove("dragging");
         }
 
         trackpadEl.addEventListener("touchstart", (e) => {
           e.preventDefault();
-          const c = centroid(e.touches);
           const now = performance.now();
+          cancelMomentum();
 
-          if (e.touches.length === 1 && gesture.maxFingers === 0) {
-            gesture.maxFingers = 1;
-            gesture.startTime = now;
-            gesture.moved = false;
-            gesture.totalDist = 0;
-            gesture.lastX = c.x;
-            gesture.lastY = c.y;
+          const prevCount = touchMap.size;
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            touchMap.set(t.identifier, { x: t.clientX, y: t.clientY });
+          }
+          const count = touchMap.size;
 
-            // Tap-and-drag detection
-            const sinceLastTap = now - gesture.lastTapTime;
-            const distFromTap = Math.hypot(c.x - gesture.lastTapX, c.y - gesture.lastTapY);
-            if (settings.tapToClick && !dragLocked && sinceLastTap < 260 && distFromTap < 30) {
-              gesture.tapDragging = true;
-              sendMsg({ t: "md", b: "left" });
-              trackpadEl.classList.add("dragging");
+          if (prevCount === 0 && count === 1) {
+            const first = touchMap.values().next().value;
+            gestureStartTime = now;
+            lastEventTime = now;
+            accumX = 0;
+            accumY = 0;
+            travelDist = 0;
+            oneFingerStartX = first.x;
+            oneFingerStartY = first.y;
+
+            const sinceTap = now - lastSingleTapTime;
+            const distFromTap = Math.hypot(first.x - lastSingleTapX, first.y - lastSingleTapY);
+            if (settings.tapToClick && !dragLocked && sinceTap < 280 && distFromTap < 34) {
+              state = "tapDragPending";
+            } else {
+              state = "oneFingerPending";
             }
-          } else {
-            gesture.maxFingers = Math.max(gesture.maxFingers, e.touches.length);
-            gesture.lastX = c.x;
-            gesture.lastY = c.y;
-            if (gesture.tapDragging) {
-              gesture.tapDragging = false;
-              sendMsg({ t: "mu", b: "left" });
-              trackpadEl.classList.remove("dragging");
-            }
+            return;
+          }
+
+          if (count === 2) {
+            if (state === "tapDragging") endTapDrag();
+            state = "twoFingerPending";
+            gestureStartTime = now;
+            lastEventTime = now;
+            accumX = 0;
+            accumY = 0;
+            travelDist = 0;
+            scrollVelX = 0;
+            scrollVelY = 0;
+            initialPinchSpan = twoFingerSpan();
+            lastPinchTriggerSpan = initialPinchSpan;
+            return;
+          }
+
+          if (count >= 3) {
+            if (state === "tapDragging") endTapDrag();
+            else if (state === "scrolling") sendMsg({ t: "sc", dx: 0, dy: 0, p: "ended" });
+            state = "threeFingerPending";
+            gestureStartTime = now;
+            lastEventTime = now;
+            accumX = 0;
+            accumY = 0;
+            travelDist = 0;
           }
         }, { passive: false });
 
         trackpadEl.addEventListener("touchmove", (e) => {
           e.preventDefault();
-          if (e.touches.length === 0) return;
-          const c = centroid(e.touches);
-          const rawDx = c.x - gesture.lastX;
-          const rawDy = c.y - gesture.lastY;
-          gesture.lastX = c.x;
-          gesture.lastY = c.y;
+          if (touchMap.size === 0) return;
+          const now = performance.now();
+          const dtSec = Math.max(0.004, Math.min((now - lastEventTime) / 1000, 0.05));
+          lastEventTime = now;
 
-          const dist = Math.hypot(rawDx, rawDy);
-          gesture.totalDist += dist;
-          if (gesture.totalDist > 7) gesture.moved = true;
+          let sumDx = 0, sumDy = 0, movedCount = 0;
+          for (let i = 0; i < e.targetTouches.length; i++) {
+            const t = e.targetTouches[i];
+            const prev = touchMap.get(t.identifier);
+            if (prev) {
+              sumDx += t.clientX - prev.x;
+              sumDy += t.clientY - prev.y;
+              movedCount++;
+            }
+            touchMap.set(t.identifier, { x: t.clientX, y: t.clientY });
+          }
 
-          if (e.touches.length === 1 && gesture.maxFingers === 1) {
-            const accel = settings.speed * (0.85 + Math.min(dist, 36) * 0.032);
-            pendingMoveX += rawDx * accel;
-            pendingMoveY += rawDy * accel;
-            scheduleFlush();
-          } else if (e.touches.length >= 2) {
-            const dir = settings.naturalScroll ? 1 : -1;
-            const mult = settings.scrollSpeed * 2.2 * dir;
-            pendingScrollX += rawDx * mult;
-            pendingScrollY += rawDy * mult;
-            scheduleFlush();
+          if (movedCount === 0) return;
+          const avgDx = sumDx / movedCount;
+          const avgDy = sumDy / movedCount;
+          const stepDist = Math.hypot(avgDx, avgDy);
+          accumX += avgDx;
+          accumY += avgDy;
+          travelDist += stepDist;
+
+          if (state === "oneFingerPending") {
+            const netDisp = Math.hypot(accumX, accumY);
+            if (netDisp > 4.5 || (travelDist > 6.0 && (now - gestureStartTime) > 35)) {
+              state = "pointing";
+              emitPointer(accumX, accumY, Math.max(dtSec, 0.016));
+            }
+          } else if (state === "pointing") {
+            if (stepDist > 0.05) emitPointer(avgDx, avgDy, dtSec);
+          } else if (state === "tapDragPending") {
+            if (Math.hypot(accumX, accumY) > 5.0) {
+              state = "tapDragging";
+              sendMsg({ t: "md", b: "left" });
+              trackpadEl.classList.add("dragging");
+              emitPointer(accumX, accumY, Math.max(dtSec, 0.016));
+            }
+          } else if (state === "tapDragging") {
+            if (stepDist > 0.05) emitPointer(avgDx, avgDy, dtSec);
+          } else if (state === "twoFingerPending" && touchMap.size === 2) {
+            const currentSpan = twoFingerSpan();
+            const spanDelta = currentSpan - initialPinchSpan;
+            const netPan = Math.hypot(accumX, accumY);
+            if (Math.abs(spanDelta) > 22 && Math.abs(spanDelta) > netPan * 1.45) {
+              state = "pinching";
+              lastPinchTriggerSpan = initialPinchSpan;
+              handlePinch(currentSpan);
+              return;
+            }
+            if (netPan > 5.5) {
+              state = "scrolling";
+              sendMsg({ t: "sc", dx: 0, dy: 0, p: "began" });
+              emitScroll(accumX, accumY, Math.max(dtSec, 0.016));
+            }
+          } else if (state === "scrolling" && touchMap.size >= 2) {
+            if (stepDist > 0.05) emitScroll(avgDx, avgDy, dtSec);
+          } else if (state === "pinching" && touchMap.size === 2) {
+            handlePinch(twoFingerSpan());
+          } else if (state === "threeFingerPending" && touchMap.size >= 3) {
+            const ax = Math.abs(accumX), ay = Math.abs(accumY);
+            if (Math.max(ax, ay) > 42) {
+              if (ay > ax) {
+                sendMsg({ t: "k", code: accumY < 0 ? "up" : "down", m: ["ctrl"] });
+              } else {
+                const goRight = settings.naturalScroll ? (accumX < 0) : (accumX > 0);
+                sendMsg({ t: "k", code: goRight ? "right" : "left", m: ["ctrl"] });
+              }
+              state = "gestureConsumed";
+            }
           }
         }, { passive: false });
 
-        function endTouch(e) {
+        function endTouch(e, cancelled) {
           e.preventDefault();
           const now = performance.now();
 
-          if (e.touches.length > 0) {
-            const c = centroid(e.touches);
-            gesture.lastX = c.x;
-            gesture.lastY = c.y;
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            touchMap.delete(e.changedTouches[i].identifier);
+          }
+
+          const remaining = touchMap.size;
+
+          if (cancelled) {
+            if (state === "tapDragging") endTapDrag();
+            else if (state === "scrolling") sendMsg({ t: "sc", dx: 0, dy: 0, p: "ended" });
+            state = remaining === 0 ? "idle" : "gestureConsumed";
             return;
           }
 
-          flushMotion();
+          if (remaining > 0) {
+            if (state === "scrolling") {
+              sendMsg({ t: "sc", dx: 0, dy: 0, p: "ended" });
+              startMomentumIfNeeded();
+              state = "gestureConsumed";
+            } else if (state === "pinching") {
+              state = "gestureConsumed";
+            } else if (state === "tapDragging") {
+              endTapDrag();
+              state = "gestureConsumed";
+            }
+            return;
+          }
 
-          if (gesture.tapDragging) {
-            gesture.tapDragging = false;
-            sendMsg({ t: "mu", b: "left" });
-            if (!dragLocked) trackpadEl.classList.remove("dragging");
-          } else if (!gesture.moved && (now - gesture.startTime) < 250) {
-            if (gesture.maxFingers === 1 && settings.tapToClick) {
-              const isDouble = (now - gesture.lastTapTime) < 300 &&
-                Math.hypot(gesture.lastX - gesture.lastTapX, gesture.lastY - gesture.lastTapY) < 28;
-              sendMsg({ t: "mc", b: "left", c: isDouble ? 2 : 1 });
-              gesture.lastTapTime = isDouble ? 0 : now;
-              gesture.lastTapX = gesture.lastX;
-              gesture.lastTapY = gesture.lastY;
-            } else if (gesture.maxFingers === 2) {
+          const elapsed = now - gestureStartTime;
+          const netDisp = Math.hypot(accumX, accumY);
+
+          if (state === "oneFingerPending" || state === "tapDragPending") {
+            if (settings.tapToClick && elapsed < 250 && netDisp < 9.0) {
+              sendMsg({ t: "mc", b: "left" });
+              lastSingleTapTime = now;
+              lastSingleTapX = oneFingerStartX;
+              lastSingleTapY = oneFingerStartY;
+            }
+          } else if (state === "tapDragging") {
+            endTapDrag();
+            lastSingleTapTime = 0;
+          } else if (state === "twoFingerPending") {
+            if (elapsed < 280 && netDisp < 14.0) {
               sendMsg({ t: "mc", b: "right" });
+            }
+          } else if (state === "scrolling") {
+            sendMsg({ t: "sc", dx: 0, dy: 0, p: "ended" });
+            startMomentumIfNeeded();
+          } else if (state === "threeFingerPending") {
+            if (elapsed < 280 && netDisp < 16.0) {
+              sendMsg({ t: "mc", b: "middle" });
             }
           }
 
-          gesture.maxFingers = 0;
+          state = "idle";
         }
 
-        trackpadEl.addEventListener("touchend", endTouch, { passive: false });
-        trackpadEl.addEventListener("touchcancel", endTouch, { passive: false });
+        trackpadEl.addEventListener("touchend", (e) => endTouch(e, false), { passive: false });
+        trackpadEl.addEventListener("touchcancel", (e) => endTouch(e, true), { passive: false });
 
         // Keyboard Dock
         function resetKbInput() {

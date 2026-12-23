@@ -54,8 +54,11 @@ Choose whichever option you prefer:
 | **1-finger double tap** | Double click |
 | **1-finger tap, then drag** | Click & drag |
 | **2-finger tap** | Right click |
-| **2-finger drag** | Smooth vertical & horizontal scroll |
-| **Drag button** | Toggle left-button drag lock |
+| **2-finger drag** | Smooth MacBook scrolling with elastic momentum |
+| **2-finger pinch** | Zoom in / out (`⌘ +` / `⌘ -`) |
+| **3-finger swipe** | Mission Control (`↑`), App Exposé (`↓`), Switch Spaces (`←` / `→`) |
+| **3-finger tap** | Middle click (open link in new tab) |
+| **Left / Right / Drag buttons** | Hold `Left` while moving to drag, or toggle `Drag` lock |
 | **Keyboard (`⌨`)** | Real-time typing + sticky `⌘ ⌃ ⌥ ⇧`, `Esc`, `Tab`, Arrows, `⌫`, `↵` |
 | **Shortcuts (`⌘`)** | Volume, Mute, Play/Pause, Next/Prev, Spotlight, App Switch, Copy/Paste/Undo |
 

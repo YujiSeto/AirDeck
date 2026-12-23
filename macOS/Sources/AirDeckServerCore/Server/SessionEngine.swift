@@ -114,8 +114,8 @@ public final class AirDeckSessionEngine: @unchecked Sendable {
             if isAuthenticated { input.mouseUp(button: button) }
             return HandleResult(reply: nil, newlyAuthenticated: nil)
 
-        case let .scroll(dx, dy):
-            if isAuthenticated { input.scroll(dx: dx, dy: dy) }
+        case let .scroll(dx, dy, phase):
+            if isAuthenticated { input.scroll(dx: dx, dy: dy, phase: phase) }
             return HandleResult(reply: nil, newlyAuthenticated: nil)
 
         case let .text(string):

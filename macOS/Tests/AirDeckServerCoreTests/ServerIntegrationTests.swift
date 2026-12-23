@@ -11,7 +11,7 @@ final class RecordingInputInjector: InputDispatching, @unchecked Sendable {
         case down(button: MouseButton)
         case up(button: MouseButton)
         case releaseAll
-        case scroll(dx: Double, dy: Double)
+        case scroll(dx: Double, dy: Double, phase: ScrollPhase?)
         case text(String)
         case key(code: String, modifiers: [KeyModifier])
     }
@@ -28,7 +28,7 @@ final class RecordingInputInjector: InputDispatching, @unchecked Sendable {
     func mouseDown(button: MouseButton) { lock.withLock { _events.append(.down(button: button)) } }
     func mouseUp(button: MouseButton) { lock.withLock { _events.append(.up(button: button)) } }
     func releaseAllButtons() { lock.withLock { _events.append(.releaseAll) } }
-    func scroll(dx: Double, dy: Double) { lock.withLock { _events.append(.scroll(dx: dx, dy: dy)) } }
+    func scroll(dx: Double, dy: Double, phase: ScrollPhase?) { lock.withLock { _events.append(.scroll(dx: dx, dy: dy, phase: phase)) } }
     func typeText(_ string: String) { lock.withLock { _events.append(.text(string)) } }
     func pressKey(code: String, modifiers: [KeyModifier]) { lock.withLock { _events.append(.key(code: code, modifiers: modifiers)) } }
 }
@@ -168,7 +168,7 @@ struct ServerIntegrationTests {
         _ = engine2.handle(.mouseMove(dx: 12, dy: -4))
         _ = engine2.handle(.mouseClick(button: .right, count: 1))
         _ = engine2.handle(.mouseDown(button: .left))
-        _ = engine2.handle(.scroll(dx: 1, dy: 15))
+        _ = engine2.handle(.scroll(dx: 1, dy: 15, phase: .changed))
         _ = engine2.handle(.text(string: "olá"))
         _ = engine2.handle(.key(code: "v", modifiers: [.cmd]))
         let pong = engine2.handle(.ping(ts: 99.5))
@@ -178,7 +178,7 @@ struct ServerIntegrationTests {
             .move(dx: 12, dy: -4),
             .click(button: .right, count: 1),
             .down(button: .left),
-            .scroll(dx: 1, dy: 15),
+            .scroll(dx: 1, dy: 15, phase: .changed),
             .text("olá"),
             .key(code: "v", modifiers: [.cmd])
         ])
@@ -316,7 +316,7 @@ struct ServerIntegrationTests {
         try await send(ws1, .mouseMove(dx: 10, dy: -5))
         try await send(ws1, .mouseClick(button: .right, count: 1))
         try await send(ws1, .mouseDown(button: .left))
-        try await send(ws1, .scroll(dx: 0, dy: 12))
+        try await send(ws1, .scroll(dx: 0, dy: 12, phase: .began))
         try await send(ws1, .text(string: "hello"))
         try await send(ws1, .key(code: "c", modifiers: [.cmd]))
         try await send(ws1, .ping(ts: 123.4))
@@ -329,7 +329,7 @@ struct ServerIntegrationTests {
         #expect(recorder.events.contains(.move(dx: 10, dy: -5)))
         #expect(recorder.events.contains(.click(button: .right, count: 1)))
         #expect(recorder.events.contains(.down(button: .left)))
-        #expect(recorder.events.contains(.scroll(dx: 0, dy: 12)))
+        #expect(recorder.events.contains(.scroll(dx: 0, dy: 12, phase: .began)))
         #expect(recorder.events.contains(.text("hello")))
         #expect(recorder.events.contains(.key(code: "c", modifiers: [.cmd])))
 

@@ -5,8 +5,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IOS_DIR="${ROOT_DIR}/iOS"
 DIST_DIR="${ROOT_DIR}/dist"
 DERIVED_DIR="${ROOT_DIR}/build/ios-derived"
-VERSION="${AIRDECK_VERSION:-1.1.0}"
-BUILD_NUMBER="${AIRDECK_BUILD:-2}"
+VERSION="${AIRDECK_VERSION:-1.2.0}"
+BUILD_NUMBER="${AIRDECK_BUILD:-3}"
 
 mkdir -p "${DIST_DIR}"
 
