@@ -11,7 +11,7 @@ struct TrackpadSurfaceView: UIViewRepresentable {
     let dragLocked: Bool
 
     let onMove: (Double, Double) -> Void
-    let onScroll: (Double, Double, ScrollPhase?) -> Void
+    let onScroll: (Double, Double, AirDeckScrollPhase?) -> Void
     let onClick: (MouseButton, Int) -> Void
     let onMouseDown: (MouseButton) -> Void
     let onMouseUp: (MouseButton) -> Void
@@ -67,7 +67,7 @@ final class TrackpadUIView: UIView {
     var dragLocked: Bool = false
 
     var onMove: ((Double, Double) -> Void)?
-    var onScroll: ((Double, Double, ScrollPhase?) -> Void)?
+    var onScroll: ((Double, Double, AirDeckScrollPhase?) -> Void)?
     var onClick: ((MouseButton, Int) -> Void)?
     var onMouseDown: ((MouseButton) -> Void)?
     var onMouseUp: ((MouseButton) -> Void)?
@@ -480,7 +480,7 @@ final class TrackpadUIView: UIView {
 
         let stepX = scrollVelX * dt
         let stepY = scrollVelY * dt
-        let phase: ScrollPhase = momentumStarted ? .momentumChanged : .momentumBegan
+        let phase: AirDeckScrollPhase = momentumStarted ? .momentumChanged : .momentumBegan
         momentumStarted = true
         onScroll?(stepX, stepY, phase)
     }

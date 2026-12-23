@@ -136,7 +136,7 @@ final class AirDeckClient: ObservableObject {
         send(.mouseUp(button: button))
     }
 
-    func sendScroll(dx: Double, dy: Double, phase: ScrollPhase? = nil) {
+    func sendScroll(dx: Double, dy: Double, phase: AirDeckScrollPhase? = nil) {
         guard isConnected else { return }
         send(.scroll(dx: dx, dy: dy, phase: phase))
     }

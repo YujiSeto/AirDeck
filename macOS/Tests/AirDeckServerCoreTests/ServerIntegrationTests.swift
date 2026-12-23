@@ -11,7 +11,7 @@ final class RecordingInputInjector: InputDispatching, @unchecked Sendable {
         case down(button: MouseButton)
         case up(button: MouseButton)
         case releaseAll
-        case scroll(dx: Double, dy: Double, phase: ScrollPhase?)
+        case scroll(dx: Double, dy: Double, phase: AirDeckScrollPhase?)
         case text(String)
         case key(code: String, modifiers: [KeyModifier])
     }
@@ -28,7 +28,7 @@ final class RecordingInputInjector: InputDispatching, @unchecked Sendable {
     func mouseDown(button: MouseButton) { lock.withLock { _events.append(.down(button: button)) } }
     func mouseUp(button: MouseButton) { lock.withLock { _events.append(.up(button: button)) } }
     func releaseAllButtons() { lock.withLock { _events.append(.releaseAll) } }
-    func scroll(dx: Double, dy: Double, phase: ScrollPhase?) { lock.withLock { _events.append(.scroll(dx: dx, dy: dy, phase: phase)) } }
+    func scroll(dx: Double, dy: Double, phase: AirDeckScrollPhase?) { lock.withLock { _events.append(.scroll(dx: dx, dy: dy, phase: phase)) } }
     func typeText(_ string: String) { lock.withLock { _events.append(.text(string)) } }
     func pressKey(code: String, modifiers: [KeyModifier]) { lock.withLock { _events.append(.key(code: code, modifiers: modifiers)) } }
 }

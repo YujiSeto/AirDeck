@@ -9,7 +9,7 @@ public protocol InputDispatching: Sendable {
     func mouseDown(button: MouseButton)
     func mouseUp(button: MouseButton)
     func releaseAllButtons()
-    func scroll(dx: Double, dy: Double, phase: ScrollPhase?)
+    func scroll(dx: Double, dy: Double, phase: AirDeckScrollPhase?)
     func typeText(_ string: String)
     func pressKey(code: String, modifiers: [KeyModifier])
 }
@@ -270,7 +270,7 @@ public final class CGEventInputInjector: InputDispatching, @unchecked Sendable {
         }
     }
 
-    public func scroll(dx: Double, dy: Double, phase: ScrollPhase?) {
+    public func scroll(dx: Double, dy: Double, phase: AirDeckScrollPhase?) {
         guard dx.isFinite, dy.isFinite else { return }
         queue.async { [self] in
             let isBoundaryPhase: Bool

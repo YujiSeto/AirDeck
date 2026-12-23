@@ -17,7 +17,7 @@ public enum MouseButton: String, Codable, Sendable, Equatable, CaseIterable {
     case middle
 }
 
-public enum ScrollPhase: String, Codable, Sendable, Equatable, CaseIterable {
+public enum AirDeckScrollPhase: String, Codable, Sendable, Equatable, CaseIterable {
     case began
     case changed
     case ended
@@ -73,7 +73,7 @@ public enum ClientMessage: Equatable, Sendable {
     case mouseClick(button: MouseButton, count: Int)
     case mouseDown(button: MouseButton)
     case mouseUp(button: MouseButton)
-    case scroll(dx: Double, dy: Double, phase: ScrollPhase? = nil)
+    case scroll(dx: Double, dy: Double, phase: AirDeckScrollPhase? = nil)
     case text(string: String)
     case key(code: String, modifiers: [KeyModifier])
     case ping(ts: Double)
@@ -135,7 +135,7 @@ extension ClientMessage: Codable {
         case "sc":
             let dx = try container.decodeIfPresent(Double.self, forKey: .dx) ?? 0
             let dy = try container.decodeIfPresent(Double.self, forKey: .dy) ?? 0
-            let phase = try container.decodeIfPresent(ScrollPhase.self, forKey: .p)
+            let phase = try container.decodeIfPresent(AirDeckScrollPhase.self, forKey: .p)
             self = .scroll(dx: dx, dy: dy, phase: phase)
 
         case "tx":
